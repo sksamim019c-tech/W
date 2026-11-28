@@ -1,21 +1,21 @@
-name: MYRAA V2 Build Check
+name: MYRAA Android APK Build
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build MYRAA V2
+  android-apk:
+    name: Build MYRAA Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout MYRAA Source
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -24,20 +24,36 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Node Dependencies
         run: npm ci
 
-      - name: TypeScript check
-        run: npm run lint
+      - name: Check Android Project
+        run: |
+          test -f android/gradlew || {
+            echo "Android Gradle project is missing."
+            exit 1
+          }
 
-      - name: Build MYRAA
+      - name: Build Web Assets
         run: npm run build
 
-      - name: Upload build output
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: myraa-v2-build
-          path: dist/
+          name: MYRAA-Android-APK
+          path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
           
